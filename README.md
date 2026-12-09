@@ -146,3 +146,7 @@ Access levels:
 
 Project team L1GR1: Dawid Żurek, Dawid Łysik, Arkadiusz Kornafel, Krzysztof Witowski, Mariusz Olszyk,
 Piotr Bobusia.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
