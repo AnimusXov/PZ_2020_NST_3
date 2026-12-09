@@ -33,7 +33,7 @@ class PasswordHasherTest {
     @Test
     void verifiesHashesCreatedOutsideJava() {
         // generated with Python: hashlib.pbkdf2_hmac('sha256', pw.encode(), b'0123456789abcdef', 1000, 32)
-        // (the same way Skrypty/insert_data.sql was produced)
+        // (the same way sql/insert_data.sql was produced)
         assertTrue(PasswordHasher.verify("123456",
                 "pbkdf2_sha256$1000$MDEyMzQ1Njc4OWFiY2RlZg==$imjQBxEeE9WAa1HwKi1UL6Lhnt9Un0JiSp0wZ055Jgo="));
         assertTrue(PasswordHasher.verify("zażółć",

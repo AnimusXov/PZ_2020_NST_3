@@ -41,8 +41,8 @@ Create a database called `Firma`, then load the schema and the demo data:
 
 ```bash
 createdb -U postgres Firma
-psql -U postgres -d Firma -f Skrypty/tables.sql
-psql -U postgres -d Firma -f Skrypty/insert_data.sql
+psql -U postgres -d Firma -f sql/tables.sql
+psql -U postgres -d Firma -f sql/insert_data.sql
 ```
 
 (With pgAdmin: create the `Firma` database, open the *Query Tool* and run the two scripts in this order.)
@@ -77,7 +77,6 @@ $env:DB_PASSWORD = 'your-postgres-password'
 ## Build and run
 
 ```bash
-cd PROJEKT/fx-maven
 mvn verify          # compile and run the unit tests (no database or display needed)
 mvn javafx:run      # start the application
 ```
@@ -94,7 +93,7 @@ A native Windows installer can be built with `mvn -P build-windows install` (nee
 
 ## Demo accounts
 
-`Skrypty/insert_data.sql` creates these accounts. **They are demo credentials for local testing only** –
+`sql/insert_data.sql` creates these accounts. **They are demo credentials for local testing only** –
 change the passwords (in *Zarządzaj Użytkownikami*) or don't load the demo data if the database is used
 for anything else. Passwords are stored as PBKDF2 hashes.
 
@@ -120,20 +119,19 @@ Access levels:
 ## Project structure
 
 ```
-├── PROJEKT/fx-maven/            Maven project
-│   ├── pom.xml
-│   └── src/
-│       ├── main/java/org/
-│       │   ├── main/            JavaFX application and window controllers
-│       │   ├── entities/        JPA entities (user, employee, department, task, supply, supplier)
-│       │   ├── dao/, service/   generic Hibernate DAO and service
-│       │   ├── hibernateutil/   SessionFactory and database configuration
-│       │   ├── reportgenerator/ PDF reports (iText)
-│       │   └── utils/           password hashing, logged-in user session, service helpers
-│       ├── main/resources/      FXML views, hibernate.cfg.xml, report font
-│       ├── main/build_app.bat   Windows installer script (jlink + jpackage)
-│       └── test/java/           unit tests
-├── Skrypty/                     SQL scripts (schema + demo data)
+├── pom.xml                      Maven build
+├── src/
+│   ├── main/java/org/
+│   │   ├── main/                JavaFX application and window controllers
+│   │   ├── entities/            JPA entities (user, employee, department, task, supply, supplier)
+│   │   ├── dao/, service/       generic Hibernate DAO and service
+│   │   ├── hibernateutil/       SessionFactory and database configuration
+│   │   ├── reportgenerator/     PDF reports (iText)
+│   │   └── utils/               password hashing, logged-in user session, service helpers
+│   ├── main/resources/          FXML views, hibernate.cfg.xml, report font
+│   ├── main/build_app.bat       Windows installer script (jlink + jpackage)
+│   └── test/java/               unit tests
+├── sql/                         SQL scripts (schema + demo data)
 └── docs/                        documentation
 ```
 

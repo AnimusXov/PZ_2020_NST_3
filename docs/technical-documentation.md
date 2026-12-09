@@ -178,7 +178,7 @@ The original ERD (generated in IntelliJ) shows the entities `DepartmentsEntity`,
 
 `SupplyEntity` (warehouses) and `SuppliersEntity` are not related to the other tables.
 
-> *Added – schema* (see [`Skrypty/tables.sql`](../Skrypty/tables.sql)):
+> *Added – schema* (see [`sql/tables.sql`](../sql/tables.sql)):
 >
 > | Table         | Columns                                                                                                   | Notes |
 > |---------------|-----------------------------------------------------------------------------------------------------------|-------|
@@ -210,10 +210,10 @@ After installing PostgreSQL and pgAdmin, start pgAdmin and:
    database name and click **Save**.
 
 The script that creates the tables is called `tables.sql` and is located in the repository at
-`Skrypty/tables.sql`:
+`sql/tables.sql`:
 
 1. Download the whole repository.
-2. The `Skrypty` folder contains `tables.sql`, used to create the tables.
+2. The `sql` folder contains `tables.sql`, used to create the tables.
 3. Start pgAdmin.
 4. Create a new server.
 5. *(step missing in the original)*
@@ -223,14 +223,14 @@ The script that creates the tables is called `tables.sql` and is located in the 
 9. Loading the script is finished.
 
 > *Added – current procedure.* The `pg_dump` backup mentioned above is no longer part of the
-> repository. `Skrypty/tables.sql` and `Skrypty/insert_data.sql` were regenerated from the last
+> repository. `sql/tables.sql` and `sql/insert_data.sql` were regenerated from the last
 > backup so that they match the entities, and the demo passwords are now stored as hashes.
 > The database must be called `Firma` (unless `DB_URL` says otherwise):
 >
 > ```bash
 > createdb -U postgres Firma
-> psql -U postgres -d Firma -f Skrypty/tables.sql
-> psql -U postgres -d Firma -f Skrypty/insert_data.sql
+> psql -U postgres -d Firma -f sql/tables.sql
+> psql -U postgres -d Firma -f sql/insert_data.sql
 > ```
 >
 > In pgAdmin the same can be done with **Query Tool** on the `Firma` database (open the file, run it).
@@ -287,24 +287,23 @@ The screenshots of the original document are described below (dark JMetro theme)
 ### 6.1. Project layout
 
 ```
-PROJEKT/fx-maven/
-├── pom.xml
-└── src/
-    ├── main/
-    │   ├── build_app.bat              native Windows installer (jlink + jpackage), profile build-windows
-    │   ├── java/org/
-    │   │   ├── main/                  JavaFX application and controllers (one per FXML window)
-    │   │   ├── entities/              JPA entities
-    │   │   ├── dao/, service/         generic DAO / service on top of Hibernate
-    │   │   ├── hibernateutil/         SessionFactory and DB configuration (DbConfig)
-    │   │   ├── reportgenerator/       iText PDF reports
-    │   │   └── utils/                 ServiceUtils, PasswordHasher, UserSession
-    │   └── resources/
-    │       ├── hibernate.cfg.xml      Hibernate settings and mapped classes
-    │       ├── arial.ttf              font with Polish characters used in reports
-    │       └── org/main/*.fxml        window layouts
-    └── test/java/                     JUnit 5 + Mockito tests (no database or display needed)
-Skrypty/
+pom.xml
+src/
+├── main/
+│   ├── build_app.bat              native Windows installer (jlink + jpackage), profile build-windows
+│   ├── java/org/
+│   │   ├── main/                  JavaFX application and controllers (one per FXML window)
+│   │   ├── entities/              JPA entities
+│   │   ├── dao/, service/         generic DAO / service on top of Hibernate
+│   │   ├── hibernateutil/         SessionFactory and DB configuration (DbConfig)
+│   │   ├── reportgenerator/       iText PDF reports
+│   │   └── utils/                 ServiceUtils, PasswordHasher, UserSession
+│   └── resources/
+│       ├── hibernate.cfg.xml      Hibernate settings and mapped classes
+│       ├── arial.ttf              font with Polish characters used in reports
+│       └── org/main/*.fxml        window layouts
+└── test/java/                     JUnit 5 + Mockito tests (no database or display needed)
+sql/
 ├── tables.sql                         schema
 └── insert_data.sql                    demo data
 ```
@@ -361,7 +360,6 @@ one transaction (adding a user or a task) open their own session with try-with-r
 Requirements: JDK 17+, Maven 3.8+, PostgreSQL 12+ (only for running the application).
 
 ```bash
-cd PROJEKT/fx-maven
 mvn verify            # compile + unit tests (no DB or display needed)
 mvn javafx:run        # start the application
 mvn package           # target/fx-maven-1.0-SNAPSHOT.jar + target/libs/

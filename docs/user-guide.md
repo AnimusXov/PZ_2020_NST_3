@@ -79,7 +79,7 @@ follow the PostgreSQL installer for Windows.
 
 > *Added – current procedure.* The backup file is no longer distributed. Instead, open the
 > *Query Tool* on the `Firma` database and run, in this order,
-> [`Skrypty/tables.sql`](../Skrypty/tables.sql) and [`Skrypty/insert_data.sql`](../Skrypty/insert_data.sql)
+> [`sql/tables.sql`](../sql/tables.sql) and [`sql/insert_data.sql`](../sql/insert_data.sql)
 > (or use `psql`, see the README).
 
 ### 2.3. Installing the program
@@ -95,7 +95,7 @@ The original guide describes a Windows installer:
    (*Zakończ*).
 
 > *Added:* the installer is not part of the repository. Build and run the application from source
-> (`mvn javafx:run` in `PROJEKT/fx-maven`), or build an installer with `mvn -P build-windows install`
+> (`mvn javafx:run` in the repository root), or build an installer with `mvn -P build-windows install`
 > – see the README.
 
 ### 2.4. First start
