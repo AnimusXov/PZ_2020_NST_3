@@ -2,27 +2,25 @@
 <!DOCTYPE hibernate-configuration PUBLIC
         "-//Hibernate/Hibernate Configuration DTD//EN"
         "http://www.hibernate.org/dtd/hibernate-configuration-3.0.dtd">
+<!--
+    Connection URL, user name and password are NOT stored here.
+    They are supplied at runtime by org.hibernateutil.HibernateUtil from
+    environment variables (DB_URL, DB_USERNAME, DB_PASSWORD) or JVM system
+    properties (-Ddb.url, -Ddb.username, -Ddb.password).
+-->
 <hibernate-configuration>
     <session-factory>
         <property name="hibernate.globally_quoted_identifiers">true</property>
-        <property name="connection.url">jdbc:postgresql://localhost:5432/Firma</property>
         <property name="connection.driver_class">org.postgresql.Driver</property>
-        <property name="hibernate.dialect">org.hibernate.dialect.PostgreSQL82Dialect</property>
+        <property name="hibernate.dialect">org.hibernate.dialect.PostgreSQL10Dialect</property>
         <property name="hibernate.hbm2ddl.auto">update</property>
-        <property name="connection.username">postgres</property>
-        <property name="connection.password">root</property>
-        <property name="show_sql">true</property>
+        <property name="show_sql">false</property>
         <property name="hibernate.current_session_context_class">org.hibernate.context.internal.ThreadLocalSessionContext</property>
         <mapping class="org.entities.UserEntity"/>
-        <!--  <mapping resource="entity/UserEntity.hbm.xml"/>-->
         <mapping class="org.entities.DepartmentsEntity"/>
-        <!--  <mapping resource="entity/DepartmentsEntity.hbm.xml"/>-->
         <mapping class="org.entities.EmployeeEntity"/>
-        <!--  <mapping resource="entity/EmployeeEntity.hbm.xml"/>-->
         <mapping class="org.entities.TaskEntity"/>
-        <!--  <mapping resource="entity/TaskEntity.hbm.xml"/>-->
         <mapping class="org.entities.SuppliersEntity"/>
-        <!--  <mapping resource="entity/SuppliersEntity.hbm.xml"/>-->
         <mapping class="org.entities.SupplyEntity"/>
     </session-factory>
 </hibernate-configuration>

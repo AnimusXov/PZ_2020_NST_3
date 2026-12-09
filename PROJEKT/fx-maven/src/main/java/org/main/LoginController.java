@@ -1,7 +1,6 @@
 package org.main;
 
 
-
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
@@ -18,31 +17,25 @@ import jfxtras.styles.jmetro.JMetro;
 import jfxtras.styles.jmetro.JMetroStyleClass;
 import jfxtras.styles.jmetro.Style;
 import org.entities.DepartmentsEntity;
+import org.entities.EmployeeEntity;
 import org.entities.UserEntity;
 import org.hibernate.Session;
+import org.hibernate.Transaction;
 import org.hibernateutil.HibernateUtil;
-import org.reportgenerator.DocTemplate;
-import org.reportgenerator.ReportGen;
-import org.utils.ServiceUtils;
+import org.utils.PasswordHasher;
+import org.utils.UserSession;
 
-
-import javax.persistence.Query;
 import java.io.IOException;
 import java.util.List;
 
 
 public class LoginController {
 
-
-    public static int grantAccess = 0;
     public Label test;
     public TextField username;
     public Button login;
     public PasswordField password;
     public AnchorPane anchorPane;
-    public static String userDepName;
-
-
 
 
     @FXML
@@ -62,66 +55,92 @@ public class LoginController {
         stage.setResizable(false);
         primaryStage.close();
         stage.show();
+    }
 
+    /**
+     * Checks the entered credentials. The password is verified in Java against
+     * the stored hash; legacy plain-text passwords are re-hashed on first login.
+     */
+    private boolean validateUser() {
+        String login = username.getText();
+        String plainPassword = password.getText();
+        if (login == null || login.isBlank() || plainPassword == null || plainPassword.isEmpty()) {
+            return false;
+        }
 
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            Transaction tx = session.beginTransaction();
+            try {
+                List<UserEntity> resultList = session
+                        .createQuery("from UserEntity where username = :username", UserEntity.class)
+                        .setParameter("username", login.trim())
+                        .getResultList();
 
+                UserEntity user = resultList.stream()
+                        .filter(candidate -> passwordMatches(candidate, plainPassword))
+                        .findFirst()
+                        .orElse(null);
+
+                if (user == null) {
+                    tx.commit();
+                    return false;
+                }
+
+                if (!PasswordHasher.isHashed(user.getPassword())) {
+                    user.setPassword(PasswordHasher.hash(plainPassword));
+                }
+
+                UserSession.login(user.getUsername(), accessLevelOf(user), departmentNameOf(user));
+                tx.commit();
+                return true;
+            } catch (RuntimeException e) {
+                if (tx.isActive()) {
+                    tx.rollback();
+                }
+                throw e;
+            }
+        }
+    }
+
+    static boolean passwordMatches(UserEntity user, String plainPassword) {
+        return user != null && PasswordHasher.verify(plainPassword, user.getPassword());
+    }
+
+    static int accessLevelOf(UserEntity user) {
+        Integer level = user.getAccess_level();
+        return level == null ? UserSession.ACCESS_WORKER : level;
+    }
+
+    static String departmentNameOf(UserEntity user) {
+        EmployeeEntity employee = user.getEmployeeEntity();
+        if (employee == null) {
+            return null;
+        }
+        DepartmentsEntity department = employee.getDepartament();
+        return department == null ? null : department.getDep_name();
     }
 
 
-   @FXML
-    private boolean validateUser() throws NoSuchFieldException {
-       Session session = HibernateUtil.getSessionFactory().openSession();
-
-       UserEntity emp_user = new UserEntity();
-
-       emp_user.setUsername(username.getText());
-       emp_user.setPassword(password.getText());
-
-       String hql = "select access_level,id,username,password from \"user\" where username= :username and password= :password";
-
-       //Query query = session.createQuery(hql);
-       Query query = session.createNativeQuery(hql,UserEntity.class);
-
-       query.setParameter("username", emp_user.getUsername());
-       query.setParameter("password", emp_user.getPassword());
-
-       List<UserEntity> resultList =   query.getResultList();
-
-       if(!resultList.isEmpty()){
-           userDepName = resultList.get(0).getEmployeeEntity().getDepartament().getDep_name();
-           grantAccess = resultList.get(0).getEmployeeEntity().getUser().getAccess_level();
-              System.out.println(userDepName);
-       return true;}
-       else
-           return false;
-   }
-
-
-   @FXML
-   private void handleButtonAction(ActionEvent event) throws IOException, NoSuchFieldException {
-       if(validateUser()){
-
-                   openMainWindow();
-       test.setText("Zalogowano pomyślnie");}
-       else
-           test.setText("Nie poprawne Hasło lub Login");
-
-
-   }
+    @FXML
+    private void handleButtonAction(ActionEvent event) throws IOException {
+        boolean valid;
+        try {
+            valid = validateUser();
+        } catch (RuntimeException | ExceptionInInitializerError | NoClassDefFoundError e) {
+            System.err.println("Login failed: " + e);
+            test.setText("Brak połączenia z bazą danych");
+            return;
+        }
+        if (valid) {
+            test.setText("Zalogowano pomyślnie");
+            openMainWindow();
+        } else {
+            test.setText("Nie poprawne Hasło lub Login");
+        }
+    }
 
     @FXML
     void initialize() {
         anchorPane.getStyleClass().add(JMetroStyleClass.BACKGROUND);
-
-
     }
-
-
-
-   }
-
-
-
-
-
-
+}

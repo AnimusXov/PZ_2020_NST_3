@@ -98,7 +98,6 @@ public class UserEntity {
     public String toString() {
         return "UserEntity{" +
                 "username='" + username + '\'' +
-                ", password='" + password + '\'' +
                 ", accessLevel=" + access_level +
                 ", id=" + id +
                 '}';

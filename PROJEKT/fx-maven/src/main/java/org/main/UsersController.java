@@ -1,5 +1,6 @@
 package org.main;
 
+import javafx.beans.property.SimpleStringProperty;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
@@ -14,15 +15,20 @@ import org.entities.EmployeeEntity;
 import org.entities.TaskEntity;
 import org.entities.UserEntity;
 import org.hibernate.Session;
+import org.hibernate.Transaction;
 import org.hibernateutil.HibernateUtil;
 import org.service.GenericServiceImpl;
 import org.service.IGenericService;
+import org.utils.PasswordHasher;
+import org.utils.UserSession;
 
 import java.io.IOException;
 import java.io.Serializable;
 import java.util.*;
 
 public class UsersController {
+    static final String PASSWORD_MASK = "********";
+
     public Button add;
     public Button more_info;
     public Button edit;
@@ -54,45 +60,41 @@ public class UsersController {
     /* Add new User */
     @FXML
     private void handleButtonAction(ActionEvent event) throws IOException {
-        if(checkIfEmpty()) {
-            Session session = HibernateUtil.getSessionFactory().openSession();
-            session.beginTransaction();
+        DepartmentsEntity selectedDep = comboBox_dep.getValue();
+        if(checkIfEmpty() && selectedDep != null) {
             EmployeeEntity emp_employee = new EmployeeEntity();
             UserEntity emp_user = new UserEntity();
-            DepartmentsEntity emp_dep2 = (DepartmentsEntity) comboBox_dep.getValue();
 
-            DepartmentsEntity emp_dep = session.get(DepartmentsEntity.class,
-                    comboBox_dep.getSelectionModel().getSelectedIndex()+1);
-            Set<EmployeeEntity> employeeSet = new HashSet<EmployeeEntity>();
-
-
-
-            emp_user.setUsername(username_textField.getText());
-            emp_user.setPassword(password_textField.getText());
-            emp_user.setAccess_level(Integer.valueOf(accessLevel_textField.getText()));
+            emp_user.setUsername(username_textField.getText().trim());
+            // never store the plain-text password
+            emp_user.setPassword(PasswordHasher.hash(password_textField.getText()));
+            emp_user.setAccess_level(Integer.valueOf(accessLevel_textField.getText().trim()));
 
             emp_employee.setName(name_textField.getText());
             emp_employee.setSurname(surname_textField.getText());
 
-
             emp_employee.setUser(emp_user);
-            employeeSet.add(emp_employee);
-            emp_dep.setEmployee(employeeSet);
             emp_user.setEmployeeEntity(emp_employee);
 
-            emp_employee.setDepartament(emp_dep);
+            try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+                Transaction tx = session.beginTransaction();
+                try {
+                    // look the department up by its id (not by its position in the combo box)
+                    DepartmentsEntity emp_dep = session.get(DepartmentsEntity.class, selectedDep.getDepId());
+                    emp_employee.setDepartament(emp_dep);
+                    session.persist(emp_user);
+                    tx.commit();
+                } catch (RuntimeException e) {
+                    if (tx.isActive()) {
+                        tx.rollback();
+                    }
+                    throw e;
+                }
+            }
 
-
-            session.update(emp_dep);
-            session.persist(emp_user);
-            session.getTransaction().commit();
-
-            //  employeeSerive.save(emp_employee);
-            //  usersService.save(emp_user);
             userList.getItems().add(emp_user);
-
-            session.close();
             userList.refresh();
+            password_textField.clear();
 
             information_label.setText("Dodano Użytkownika Pomyślnie");
         }
@@ -101,20 +103,17 @@ public class UsersController {
     }
     @FXML
     private void handleEditButtonAction(ActionEvent event) throws IOException {
-        Session session = HibernateUtil.getSessionFactory().openSession();
-        session.beginTransaction();
         for (UserEntity emp_user:userList.getItems()
         ) {usersService.update(emp_user);
-        };
-
-        session.close();
-
-
+        }
         userList.refresh();
     }
     @FXML
     private void handleDeleteButtonAction(ActionEvent event) throws  IOException{
         UserEntity userEntity = userList.getSelectionModel().getSelectedItem();
+        if (userEntity == null) {
+            return;
+        }
         usersService.delete(userEntity);
         userList.getItems().remove(userEntity);
         userList.refresh();
@@ -123,7 +122,10 @@ public class UsersController {
     private void handleMoreInfoButtonAction(ActionEvent event) throws  IOException{
         if(userList.getSelectionModel().getSelectedIndex() != -1) {
             employeeList.getItems().clear();
-            employeeList.getItems().add(userList.getSelectionModel().getSelectedItem().getEmployeeEntity());
+            EmployeeEntity employee = userList.getSelectionModel().getSelectedItem().getEmployeeEntity();
+            if (employee != null) {
+                employeeList.getItems().add(employee);
+            }
             employeeList.refresh();
         }
 
@@ -131,22 +133,37 @@ public class UsersController {
     }
 
     public void changeUserNameCellEvent(TableColumn.CellEditEvent cellEditEvent){
-        UserEntity userSelected = userList.getSelectionModel().getSelectedItem();
-        userSelected.setUsername((String) cellEditEvent.getNewValue());
+        UserEntity userSelected = (UserEntity) cellEditEvent.getRowValue();
+        String newName = (String) cellEditEvent.getNewValue();
+        if (newName == null || newName.isBlank()) {
+            userList.refresh();
+            return;
+        }
+        userSelected.setUsername(newName.trim());
         usersService.update(userSelected);
 
 
 
     }
     public void changePasswordCellEvent(TableColumn.CellEditEvent cellEditEvent){
-        UserEntity userSelected = userList.getSelectionModel().getSelectedItem();
-        userSelected.setPassword((String) cellEditEvent.getNewValue());
+        UserEntity userSelected = (UserEntity) cellEditEvent.getRowValue();
+        String newPassword = (String) cellEditEvent.getNewValue();
+        // the column only shows a mask; ignore edits that did not enter a new password
+        if (newPassword == null || newPassword.isBlank() || PASSWORD_MASK.equals(newPassword)) {
+            userList.refresh();
+            return;
+        }
+        userSelected.setPassword(PasswordHasher.hash(newPassword));
         usersService.update(userSelected);
-
+        userList.refresh();
     }
     public void changeAccessLevelCellEvent(TableColumn.CellEditEvent cellEditEvent){
-        UserEntity userSelected = userList.getSelectionModel().getSelectedItem();
-        int emp = (int) cellEditEvent.getNewValue();
+        UserEntity userSelected = (UserEntity) cellEditEvent.getRowValue();
+        Integer emp = (Integer) cellEditEvent.getNewValue();
+        if (emp == null || emp < UserSession.ACCESS_WORKER || emp > UserSession.ACCESS_ADMIN) {
+            userList.refresh();
+            return;
+        }
         userSelected.setAccess_level(emp);
         usersService.update(userSelected);
     }
@@ -158,7 +175,8 @@ public class UsersController {
         comboBox_dep.getItems().addAll(dummy_list);
 
         username.setCellValueFactory(new PropertyValueFactory<>("username"));
-        password.setCellValueFactory(new PropertyValueFactory<>("password"));
+        // password hashes are never displayed
+        password.setCellValueFactory(cellData -> new SimpleStringProperty(PASSWORD_MASK));
         access_level.setCellValueFactory(new PropertyValueFactory<>("access_level"));
         userList.getItems().addAll(usersService.getAll());
 
@@ -169,13 +187,35 @@ public class UsersController {
         password.setCellFactory(TextFieldTableCell.forTableColumn());
         access_level.setCellFactory(TextFieldTableCell.forTableColumn(new IntegerStringConverter()));
 
+        // the table is editable, but the edit handlers were never registered, so edits were lost
+        username.setOnEditCommit(this::changeUserNameCellEvent);
+        password.setOnEditCommit(this::changePasswordCellEvent);
+        access_level.setOnEditCommit(this::changeAccessLevelCellEvent);
+
         anchorPane.getStyleClass().add(JMetroStyleClass.BACKGROUND);
     }
 
 
     boolean  checkIfEmpty(){
-        return !(username_textField.getText().isBlank() || password_textField.getText().isBlank() || accessLevel_textField.getText().isBlank() ||
-                name_textField.getText().isBlank() || surname_textField.getText().isBlank()) && (Integer.parseInt(accessLevel_textField.getText())>0
-                && Integer.parseInt(accessLevel_textField.getText())<4);
+        return isValidNewUser(username_textField.getText(), password_textField.getText(),
+                accessLevel_textField.getText(), name_textField.getText(), surname_textField.getText());
+    }
+
+    /** All fields must be filled in and the access level must be 1, 2 or 3. */
+    static boolean isValidNewUser(String username, String password, String accessLevel,
+                                  String name, String surname) {
+        if (isBlank(username) || isBlank(password) || isBlank(accessLevel) || isBlank(name) || isBlank(surname)) {
+            return false;
+        }
+        try {
+            int level = Integer.parseInt(accessLevel.trim());
+            return level >= UserSession.ACCESS_WORKER && level <= UserSession.ACCESS_ADMIN;
+        } catch (NumberFormatException e) {
+            return false;
+        }
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
     }
 }

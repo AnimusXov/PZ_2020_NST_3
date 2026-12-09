@@ -13,6 +13,8 @@ import jfxtras.styles.jmetro.JMetro;
 import jfxtras.styles.jmetro.JMetroStyleClass;
 import jfxtras.styles.jmetro.Style;
 
+import org.utils.UserSession;
+
 import java.io.IOException;
 
 public class MainController {
@@ -25,13 +27,17 @@ public class MainController {
 
     @FXML
     void accessCheck() {
-        switch (LoginController.grantAccess) {
-            case 1 -> {
+        switch (UserSession.getAccessLevel()) {
+            case UserSession.ACCESS_ADMIN -> {
+                // administrator: full access
+            }
+            case UserSession.ACCESS_MANAGER -> manageUsers.setDisable(true);
+            default -> {
+                // workers (and unknown access levels) get the most restricted view
                 manageUsers.setDisable(true);
                 materials.setDisable(true);
                 manager_button.setDisable(true);
             }
-            case 2 -> manageUsers.setDisable(true);
         }
 
     }
