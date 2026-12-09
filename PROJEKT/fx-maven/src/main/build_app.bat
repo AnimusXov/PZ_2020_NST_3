@@ -9,8 +9,8 @@ rem
 rem PROJECT_VERSION: version used in pom.xml, e.g. 1.0-SNAPSHOT
 rem APP_VERSION: the application version, e.g. 1.0.0, shown in "about" dialog
 
-set JAVA_VERSION=14
-set MAIN_JAR=main-ui-%PROJECT_VERSION%.jar
+set JAVA_VERSION=17
+set MAIN_JAR=fx-maven-%PROJECT_VERSION%.jar
 
 rem Set desired installer type: "app-image" "msi" "exe".
 set INSTALLER_TYPE=msi
@@ -48,6 +48,8 @@ rem otherwise HTTPS does not work.
 rem
 rem See: https://bugs.openjdk.java.net/browse/JDK-8221674
 
+set manual_modules=jdk.crypto.ec,jdk.localedata
+
 
 
 rem ------ RUNTIME IMAGE ------------------------------------------------------
@@ -74,8 +76,8 @@ call "%JAVA_HOME%\bin\jpackage" ^
   --type %INSTALLER_TYPE% ^
   --dest target/installer ^
   --input target/installer/input/libs ^
-  --name JPackageScriptFX ^
-  --main-class org.main.Main.AppLauncher ^
+  --name Taskster ^
+  --main-class org.main.AppLauncher ^
   --main-jar %MAIN_JAR% ^
   --java-options -Xmx2048m ^
   --runtime-image target/java-runtime ^
