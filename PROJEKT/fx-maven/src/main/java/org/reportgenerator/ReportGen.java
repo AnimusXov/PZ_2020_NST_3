@@ -7,15 +7,14 @@ import com.itextpdf.kernel.pdf.PdfDocument;
 import com.itextpdf.kernel.pdf.PdfWriter;
 import com.itextpdf.layout.Document;
 import com.itextpdf.layout.element.*;
-import com.itextpdf.layout.property.AreaBreakType;
-import com.itextpdf.layout.property.HorizontalAlignment;
-import com.itextpdf.layout.property.TextAlignment;
-import com.itextpdf.layout.property.UnitValue;
+import com.itextpdf.layout.properties.AreaBreakType;
+import com.itextpdf.layout.properties.HorizontalAlignment;
+import com.itextpdf.layout.properties.TextAlignment;
+import com.itextpdf.layout.properties.UnitValue;
 import org.entities.DepartmentsEntity;
 import org.entities.EmployeeEntity;
 import org.entities.SupplyEntity;
 import org.entities.TaskEntity;
-import org.main.TasksController;
 import org.service.IGenericService;
 import org.utils.ServiceUtils;
 
@@ -24,14 +23,13 @@ import java.io.IOException;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 import static com.itextpdf.kernel.colors.ColorConstants.BLUE;
 
 
 public class ReportGen {
-    ServiceUtils serviceUtils = new ServiceUtils();
-    TasksController emp_con = new TasksController();
-    ArrayList<TaskEntity> objectsFromDb = new ArrayList<TaskEntity>();
+    ServiceUtils serviceUtils;
     boolean isSortByDep;
     Color headersColors = new DeviceRgb(140,198,63);
     Color tableColor = new DeviceRgb(209,226,186);
@@ -49,52 +47,52 @@ public class ReportGen {
     }
 
 
-    public ReportGen() throws IOException {
+    public ReportGen() {
+        this(new ServiceUtils());
     }
 
-    public boolean isEmpty() throws IllegalAccessException {
-        for (Field f : getClass().getDeclaredFields())
-        {
-            f.setAccessible(true);
-            return f.get(this) =="";
-        }
-        return false;
+    public ReportGen(ServiceUtils serviceUtils) {
+        this.serviceUtils = serviceUtils;
     }
-
-    public static void initialize() throws IOException, IllegalAccessException {
-        File file = new File(DocTemplate.DEST);
-        file.getParentFile().mkdirs();
-    }
-
 
     public void parameterizedArrayGenerator(IGenericService<TaskEntity> service, String priority,
                                             String status, DepartmentsEntity department,
             boolean isPio, boolean isStatus, boolean isDep, DocTemplate doc)
             throws IOException {
-        List<TaskEntity> parameterized_Array = new ArrayList<>(service.getAll());
-
-
-
-        if (isPio) {
-            parameterized_Array.removeIf(emp -> !(emp.getStatus().equals(
-                    status)));
+        List<TaskEntity> parameterized_Array = filterTasks(service.getAll(), priority, status, department,
+                isPio, isStatus, isDep);
+        if (isDep) {
+            isSortByDep = true;
         }
-
-        if (isStatus){
-            parameterized_Array.removeIf(emp -> !(emp.getPiority().equals(
-                    priority)));
-        }
-
-        if(isDep){
-            parameterized_Array.removeIf(emp -> !(emp.getDepartament().getDep_name().equals(
-                    department.getDep_name())));
-             isSortByDep = true;
-        }
-
         tableGenerator(parameterized_Array,doc,isSortByDep);
-    
-
     }
+
+    /**
+     * Filters tasks by priority, status and department. Each filter is applied only
+     * when its flag is set. (The priority and status filters used to be swapped.)
+     */
+    static List<TaskEntity> filterTasks(List<TaskEntity> tasks, String priority, String status,
+                                        DepartmentsEntity department,
+                                        boolean isPio, boolean isStatus, boolean isDep) {
+        List<TaskEntity> result = new ArrayList<>(tasks);
+        if (isPio) {
+            result.removeIf(task -> !Objects.equals(trim(task.getPiority()), trim(priority)));
+        }
+        if (isStatus) {
+            result.removeIf(task -> !Objects.equals(trim(task.getStatus()), trim(status)));
+        }
+        if (isDep) {
+            String depName = department == null ? null : department.getDep_name();
+            result.removeIf(task -> task.getDepartament() == null
+                    || !Objects.equals(task.getDepartament().getDep_name(), depName));
+        }
+        return result;
+    }
+
+    private static String trim(String value) {
+        return value == null ? null : value.trim();
+    }
+
 
     public Table addHeadersTask(Table table,boolean isSortByDep){
 
@@ -188,7 +186,7 @@ public  void tableGenerator(List<TaskEntity> array,DocTemplate doc,boolean isSor
         table.addCell(new Cell().add(new Paragraph(String.valueOf(emp_ent.getDone()))));
         table.addCell(new Cell().add(new Paragraph(String.valueOf(emp_ent.getStatus()))));
         table.addCell(new Cell().add(new Paragraph(String.valueOf(emp_ent.getPiority()))));
-        table.addCell(new Cell().add(new Paragraph(String.valueOf(emp_ent.getDepartament().getDep_name()))));
+        table.addCell(new Cell().add(new Paragraph(emp_ent.getDepartament() == null ? "" : String.valueOf(emp_ent.getDepartament().getDep_name()))));
 
         
     }
@@ -243,7 +241,7 @@ public void WarehouseTableGenerator(DocTemplate doc){
 
 
 
-    public void employeeToTableConverter(DocTemplate doc,boolean isDepSelected) throws IOException, IllegalAccessException {
+    public void employeeToTableConverter(DocTemplate doc,boolean isDepSelected) throws IOException {
         doc.doc.setTopMargin(100);
         doc.doc.setBottomMargin(50);
         doc.doc.setFont(doc.getPolish_font());
@@ -287,7 +285,7 @@ public void WarehouseTableGenerator(DocTemplate doc){
             table.addCell(new Cell().add(new Paragraph(String.valueOf(emp_emp.getName()))));
             table.addCell(new Cell().add(new Paragraph(String.valueOf(emp_emp.getSurname()))));
             if(isDepSelected){
-                table.addCell(new Cell().add(new Paragraph(String.valueOf(emp_emp.getDepartament().getDep_name()))));
+                table.addCell(new Cell().add(new Paragraph(emp_emp.getDepartament() == null ? "" : String.valueOf(emp_emp.getDepartament().getDep_name()))));
             }
 
         }
@@ -299,17 +297,4 @@ public void WarehouseTableGenerator(DocTemplate doc){
 
 
 
-    public void createPdf(String dest) throws IOException {
-        //Initialize PDF writer
-        PdfWriter writer = new PdfWriter(dest);
-
-        //Initialize PDF document
-        PdfDocument pdf = new PdfDocument(writer);
-
-        // Initialize document
-        Document document = new Document(pdf);
-
-        //Close document
-        document.close();
-    }
 }

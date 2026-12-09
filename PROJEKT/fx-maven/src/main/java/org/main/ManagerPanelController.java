@@ -14,12 +14,11 @@ import jfxtras.styles.jmetro.JMetroStyleClass;
 import org.entities.DepartmentsEntity;
 import org.entities.EmployeeEntity;
 import org.hibernate.Session;
+import org.hibernate.Transaction;
 import org.hibernateutil.HibernateUtil;
 import org.utils.ServiceUtils;
 
-import javax.persistence.Query;
 import java.io.IOException;
-import java.util.Optional;
 
 public class ManagerPanelController {
 
@@ -39,35 +38,48 @@ public class ManagerPanelController {
     ServiceUtils utils = new ServiceUtils();
     @FXML
     private void handleAddNewDepButtonAction(ActionEvent event) throws IOException{
-        Session session = HibernateUtil.getSessionFactory().openSession();
-        session.beginTransaction();
-
-        DepartmentsEntity newDep = new DepartmentsEntity();
-        newDep.setDep_name(newDepField.getText());
-
-        String hql = "select dep_name from DepartmentsEntity where dep_name= :name";
-        Query query = session.createQuery(hql);
-        query.setParameter("name", newDepField.getText());
-        Optional first = query.getResultList().stream().findFirst();
-        if(first.isEmpty()) {
-            session.save(newDep);
-            session.close();
+        String name = newDepField.getText() == null ? "" : newDepField.getText().trim();
+        if (name.isEmpty()) {
+            return;
         }
-        else{
-            warningLabel.setText("Istnieje już dział o nazwie: \n " + newDepField.getText());
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            Transaction tx = session.beginTransaction();
+            try {
+                boolean exists = !session
+                        .createQuery("select d.depId from DepartmentsEntity d where d.dep_name = :name")
+                        .setParameter("name", name)
+                        .setMaxResults(1)
+                        .getResultList()
+                        .isEmpty();
+                if (exists) {
+                    tx.commit();
+                    warningLabel.setText("Istnieje już dział o nazwie: \n " + name);
+                    return;
+                }
+                DepartmentsEntity newDep = new DepartmentsEntity();
+                newDep.setDep_name(name);
+                session.save(newDep);
+                // previously the session was closed without committing, so the department was never stored
+                tx.commit();
+                warningLabel.setText("");
+                newDepField.clear();
+            } catch (RuntimeException e) {
+                if (tx.isActive()) {
+                    tx.rollback();
+                }
+                throw e;
+            }
         }
     }
+
     @FXML
     private void handleConfirmButtonAction(ActionEvent event) throws IOException {
-        Session session = HibernateUtil.getSessionFactory().openSession();
-        session.beginTransaction();
         for (EmployeeEntity temp_emp:employee_list.getItems())
         { utils.getEmployeeService().update(temp_emp);
-         }
+        }
         employee_list.refresh();
-
-session.close();
     }
+
     @FXML
     private ObservableList depListConfigurator(){
         ObservableList<DepartmentsEntity> dep_names = FXCollections.observableArrayList();
@@ -96,7 +108,8 @@ session.close();
         firstCol.setCellValueFactory(new PropertyValueFactory<>("name"));
         secondCol.setCellValueFactory(new PropertyValueFactory<>("surname"));
         thirdCol.setCellValueFactory(cellData ->
-                new SimpleObjectProperty<>(cellData.getValue().getDepartament().getDep_name()));
+                new SimpleObjectProperty<>(cellData.getValue().getDepartament() == null
+                        ? "" : cellData.getValue().getDepartament().getDep_name()));
 
         firstCol.setCellFactory(TextFieldTableCell.forTableColumn());
         secondCol.setCellFactory(TextFieldTableCell.forTableColumn());

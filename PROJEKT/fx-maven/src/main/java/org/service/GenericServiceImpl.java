@@ -8,24 +8,26 @@ import java.util.List;
 import java.util.Map;
 
 public class GenericServiceImpl<T> implements IGenericService<T> {
-    private IDao<T> dao;
-    private Class<T> cl;
-
+    private final IDao<T> dao;
+    private final Class<T> cl;
 
     public GenericServiceImpl(Class<T> cl, SessionFactory sessionFactory) {
-        this.cl=cl;
-        dao=new GenericDAOImpl<T>(cl, sessionFactory);
+        this(cl, new GenericDAOImpl<>(cl, sessionFactory));
+    }
+
+    public GenericServiceImpl(Class<T> cl, IDao<T> dao) {
+        this.cl = cl;
+        this.dao = dao;
     }
 
     @Override
     public T get(Class<T> cl, Integer id) {
-        //LOGGER.trace("STARTED - get");
-        return (T) dao.get(cl, id);
+        return dao.get(cl, id);
     }
 
     @Override
     public T save(T object) {
-        return (T)dao.save(object);
+        return dao.save(object);
     }
 
     @Override
@@ -39,19 +41,22 @@ public class GenericServiceImpl<T> implements IGenericService<T> {
     }
 
     @Override
-    public List<T> query(String hsql, Map<String, Object> params) {
-        return (List<T>)dao.query(hsql, params);
+    public List<T> list(String hql, Map<String, Object> params) {
+        return dao.list(hql, params);
+    }
+
+    @Override
+    public int executeUpdate(String hql, Map<String, Object> params) {
+        return dao.executeUpdate(hql, params);
     }
 
     @Override
     public List<T> getAll() {
-        return query("from "+cl.getName(), null);
+        return list("from " + cl.getName(), null);
     }
 
     @Override
-    public void deleteAll() {
-        query("delete from "+cl.getName(),null);
-
+    public int deleteAll() {
+        return executeUpdate("delete from " + cl.getName(), null);
     }
-
 }

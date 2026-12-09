@@ -13,14 +13,19 @@ import jfxtras.styles.jmetro.JMetroStyleClass;
 import org.entities.DepartmentsEntity;
 import org.entities.TaskEntity;
 import org.hibernate.Session;
+import org.hibernate.Transaction;
 import org.hibernateutil.HibernateUtil;
 import org.service.GenericServiceImpl;
 import org.service.IGenericService;
 import org.utils.ServiceUtils;
 
+import org.utils.UserSession;
+
 import java.io.IOException;
-import java.util.HashSet;
-import java.util.Set;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Objects;
 
 public class TasksController {
     public ChoiceBox actionBox;
@@ -68,7 +73,7 @@ public class TasksController {
 
     @FXML
     void accessCheck() {
-        if (LoginController.grantAccess == 1) {
+        if (UserSession.isWorker()) {
             add_task.setDisable(true);
             delete_task.setDisable(true);
             comboBox.setDisable(true);
@@ -78,7 +83,7 @@ public class TasksController {
     /* ComboBox listener */
     private void comboAction(ActionEvent event) throws IOException, IllegalAccessException {
             Object selected = comboBox.getSelectionModel().getSelectedItem();
-            if(selected.toString().equals("Generuj Raport"))
+            if(selected != null && selected.toString().equals("Generuj Raport"))
                 new MainController().openNewWindow("reportconfiguration.fxml");
 
 
@@ -89,75 +94,101 @@ public class TasksController {
 
     @FXML
     private void handleEditButtonAction(ActionEvent event) throws IOException {
-        Session session = HibernateUtil.getSessionFactory().openSession();
-        session.beginTransaction();
         for (TaskEntity taskEntity:tasksList.getItems()
         ) {taskService.update(taskEntity);
-        };
+        }
         tasksList.getItems().clear();
         tasksList.getItems().addAll(taskService.getAll());
+        getData();
         tasksList.refresh();
-        session.close();
     }
     /* Add new Task */
     @FXML
     private void handleAddButtonAction(ActionEvent event) throws IOException {
-        Session session = HibernateUtil.getSessionFactory().openSession();
-        session.beginTransaction();
+        DepartmentsEntity selectedDep = comboBox_dep.getValue();
+        if (selectedDep == null || name_txtField.getText().isBlank() || index_txtField.getText().isBlank()) {
+            return;
+        }
         TaskEntity emp_task = new TaskEntity();
-
+        try {
+            emp_task.setQuantity(Short.valueOf(quantity_txtField.getText().trim()));
+            emp_task.setDone(Short.valueOf(done_txtField.getText().trim()));
+        } catch (NumberFormatException e) {
+            return;
+        }
         emp_task.setName(name_txtField.getText());
         emp_task.setIndex(index_txtField.getText());
-        emp_task.setQuantity(Short.valueOf(quantity_txtField.getText()));
-        emp_task.setDone(Short.valueOf(done_txtField.getText()));
         emp_task.setStatus(action_Box_status.getSelectionModel().getSelectedItem());
         emp_task.setPiority(actionBox_priority.getSelectionModel().getSelectedItem());
 
-        DepartmentsEntity emp_dep = session.get(DepartmentsEntity.class,
-                comboBox_dep.getSelectionModel().getSelectedIndex()+1);
-        Set<TaskEntity> taskSet = new HashSet<TaskEntity>();
-
-
-
-        taskSet.add(emp_task);
-        emp_dep.setTask(taskSet);
-        emp_task.setDepartament(emp_dep);
-
-        session.update(emp_dep);
-        session.persist(emp_task);
-        session.getTransaction().commit();
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            Transaction tx = session.beginTransaction();
+            try {
+                // look the department up by its id (not by its position in the combo box)
+                DepartmentsEntity emp_dep = session.get(DepartmentsEntity.class, selectedDep.getDepId());
+                emp_task.setDepartament(emp_dep);
+                session.persist(emp_task);
+                tx.commit();
+            } catch (RuntimeException e) {
+                if (tx.isActive()) {
+                    tx.rollback();
+                }
+                throw e;
+            }
+        }
         tasksList.getItems().add(emp_task);
-        session.close();
         tasksList.refresh();
-
     }
 
 
     @FXML
     private void handleDeleteButtonAction(ActionEvent event) throws  IOException{
-        Session session = HibernateUtil.getSessionFactory().openSession();
-        session.beginTransaction();
         TaskEntity emp_task = tasksList.getSelectionModel().getSelectedItem();
+        if (emp_task == null) {
+            return;
+        }
         taskService.delete(emp_task);
         tasksList.getItems().remove(emp_task);
-        session.close();
         tasksList.refresh();
     }
     @FXML
     private void handleTaskDoneButtonAction(ActionEvent event){
-        Session session = HibernateUtil.getSessionFactory().openSession();
-        session.beginTransaction();
-       TaskEntity temp = tasksList.getSelectionModel().getSelectedItem();
-       int test = temp.getDepartament().getDepId();
-        if(test>dep_number){
-            temp.getDepartament().setDepId(1);
+        TaskEntity temp = tasksList.getSelectionModel().getSelectedItem();
+        if (temp == null) {
+            return;
         }
-        else {
-          temp.getDepartament().setDepId(test+1);
-            System.out.println(temp);
+        // Move the task to the next department. Previously the department's
+        // primary key was modified in place, which corrupted the department row.
+        DepartmentsEntity next = nextDepartment(utils.getDepService().getAll(), temp.getDepartament());
+        if (next == null) {
+            return;
         }
-      utils.getTaskService().update(temp);
-session.close();
+        temp.setDepartament(next);
+        taskService.update(temp);
+        getData();
+        tasksList.refresh();
+    }
+
+    /**
+     * Returns the department that follows {@code current} (ordered by id),
+     * wrapping around to the first one after the last.
+     */
+    static DepartmentsEntity nextDepartment(List<DepartmentsEntity> departments, DepartmentsEntity current) {
+        if (departments == null || departments.isEmpty()) {
+            return null;
+        }
+        List<DepartmentsEntity> sorted = new ArrayList<>(departments);
+        sorted.sort(Comparator.comparing(DepartmentsEntity::getDepId,
+                Comparator.nullsLast(Comparator.naturalOrder())));
+        if (current == null || current.getDepId() == null) {
+            return sorted.get(0);
+        }
+        for (DepartmentsEntity dep : sorted) {
+            if (dep.getDepId() != null && dep.getDepId() > current.getDepId()) {
+                return dep;
+            }
+        }
+        return sorted.get(0);
     }
 
 
@@ -215,7 +246,8 @@ session.close();
         status.setCellValueFactory(new PropertyValueFactory<>("status"));
         priority.setCellValueFactory(new PropertyValueFactory<>("piority"));
         dep.setCellValueFactory(cellData ->
-                new SimpleObjectProperty<>(cellData.getValue().getDepartament().getDep_name()));
+                new SimpleObjectProperty<>(cellData.getValue().getDepartament() == null
+                        ? "" : cellData.getValue().getDepartament().getDep_name()));
 
         /* Editing values in cells */
         name.setCellFactory(TextFieldTableCell.forTableColumn());
@@ -232,9 +264,11 @@ session.close();
     }
     @FXML
     void getData(){
-        if(LoginController.grantAccess==1){
-           tasksList.getItems().removeIf(taskEntity -> !taskEntity.getDepartament().getDep_name().equals(LoginController.userDepName));
-           System.out.println("deleted  \n");
+        if(UserSession.isWorker()){
+           // workers only see the tasks of their own department
+           String userDep = UserSession.getDepartmentName();
+           tasksList.getItems().removeIf(taskEntity -> taskEntity.getDepartament() == null
+                   || !Objects.equals(taskEntity.getDepartament().getDep_name(), userDep));
            tasksList.refresh();
         }
 

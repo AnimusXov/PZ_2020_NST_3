@@ -23,7 +23,8 @@ public class EmployeeEntity {
     @JoinColumn(name = "user_id")
     private UserEntity user;
 
-    @ManyToOne(cascade = CascadeType.ALL)
+    // No cascade: deleting an employee must not delete (or try to delete) the whole department
+    @ManyToOne
     @JoinColumn(name="dep_id")
     private DepartmentsEntity departament;
 

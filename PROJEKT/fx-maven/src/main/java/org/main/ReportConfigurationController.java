@@ -89,29 +89,26 @@ void addListeners(){
     }
 
     @FXML
-    private void handleGenerateButtonAction(ActionEvent event) throws IOException, IllegalAccessException {
-        DocTemplate doc = new DocTemplate();
-        ReportGen.initialize();
-        doc.getDoc().add(doc.getImage().setMargins(10,10,10,10));
-        doc.getDoc().add(doc.getTitle());
-        if(check_task.isSelected()) {
-            getParamValues();
-            getCheckBoxStates();
-            new ReportGen().parameterizedArrayGenerator(new ServiceUtils().getTaskService(),
-                    priority, status, dep,
-                    priority_status, status_status, dep_status, doc);
+    private void handleGenerateButtonAction(ActionEvent event) throws IOException {
+        ReportGen reportGen = new ReportGen(utils);
+        try (DocTemplate doc = new DocTemplate()) {
+            if (doc.getImage() != null) {
+                doc.getDoc().add(doc.getImage().setMargins(10, 10, 10, 10));
+            }
+            doc.getDoc().add(doc.getTitle());
+
+            if (check_task.isSelected()) {
+                getParamValues();
+                getCheckBoxStates();
+                reportGen.parameterizedArrayGenerator(utils.getTaskService(),
+                        priority, status, dep,
+                        priority_status, status_status, dep_status, doc);
+            }
+            if (check_employee.isSelected())
+                reportGen.employeeToTableConverter(doc, checkBox_depForEmp.isSelected());
+            if (check_warehouse.isSelected())
+                reportGen.WarehouseTableGenerator(doc);
+            System.out.println("Report saved to " + doc.getDestination());
         }
-
-            if(check_employee.isSelected())
-                new ReportGen().employeeToTableConverter(doc,checkBox_depForEmp.isSelected());
-
-            if(check_warehouse.isSelected())
-                 new ReportGen().WarehouseTableGenerator(doc);
-
-
-        doc.getDoc().close();
-
-
-
     }
 }

@@ -42,28 +42,26 @@ public class SupplyController {
             SupplyEntity.class, HibernateUtil.getSessionFactory());
     @FXML
     private void handleEditButtonAction(ActionEvent event) throws IOException {
-        Session session = HibernateUtil.getSessionFactory().openSession();
-        session.beginTransaction();
         for (SupplyEntity supply:supply_tableView.getItems()
-             ) {session.update(supply);
+             ) {supplyService.update(supply);
         }
-        session.getTransaction().commit();
-        session.close();
         supply_tableView.refresh();
     }
     @FXML
     private void handleAddButtonAction(ActionEvent event) throws IOException {
-        Session session = HibernateUtil.getSessionFactory().openSession();
-        session.beginTransaction();
         SupplyEntity emp_supply = new SupplyEntity();
         emp_supply.setName(name_txt_field.getText());
-        emp_supply.setMetallicMaterials(Integer.parseInt(metal_txt_field.getText()));
-        emp_supply.setWoodenMaterials(Integer.parseInt(wood_txt_field.getText()));
-        emp_supply.setComposites(Integer.parseInt(composite_txt_field.getText()));
-        emp_supply.setMarble(Integer.parseInt(marble_txt_field.getText()));
-        emp_supply.setStoneMaterials(Integer.parseInt(stone_txt_field.getText()));
+        try {
+            emp_supply.setMetallicMaterials(Integer.parseInt(metal_txt_field.getText().trim()));
+            emp_supply.setWoodenMaterials(Integer.parseInt(wood_txt_field.getText().trim()));
+            emp_supply.setComposites(Integer.parseInt(composite_txt_field.getText().trim()));
+            emp_supply.setMarble(Integer.parseInt(marble_txt_field.getText().trim()));
+            emp_supply.setStoneMaterials(Integer.parseInt(stone_txt_field.getText().trim()));
+        } catch (NumberFormatException e) {
+            // all quantities must be whole numbers
+            return;
+        }
         supplyService.save(emp_supply);
-        session.close();
         supply_tableView.getItems().add(emp_supply);
         supply_tableView.refresh();
 
@@ -73,12 +71,11 @@ public class SupplyController {
 
     @FXML
     private void handleDeleteButtonAction(ActionEvent event) throws  IOException{
-       Session session = HibernateUtil.getSessionFactory().openSession();
-        session.beginTransaction();
        SupplyEntity emp_supply = supply_tableView.getSelectionModel().getSelectedItem();
+       if (emp_supply == null) {
+           return;
+       }
        supplyService.delete(emp_supply);
-       session.getTransaction().commit();
-       session.close();
        supply_tableView.getItems().remove(emp_supply);
        supply_tableView.refresh();
     }
@@ -89,7 +86,7 @@ public class SupplyController {
 
 
     boolean checkIfValid(Integer emp){
-        return emp!=null && emp>0;
+        return emp!=null && emp>=0;
     }
 
 
@@ -104,7 +101,7 @@ public class SupplyController {
 
     public void changeMetalCellEvent(TableColumn.CellEditEvent cellEditEvent){
         SupplyEntity supplySelected = supply_tableView.getSelectionModel().getSelectedItem();
-        Integer  emp = (int) cellEditEvent.getNewValue();
+        Integer  emp = (Integer) cellEditEvent.getNewValue();
         if(checkIfValid(emp)){
         supplySelected.setMetallicMaterials(emp);
         }
@@ -112,25 +109,25 @@ public class SupplyController {
     }
     public void changeWoodCellEvent(TableColumn.CellEditEvent cellEditEvent){
         SupplyEntity supplySelected = supply_tableView.getSelectionModel().getSelectedItem();
-        Integer  emp = (int) cellEditEvent.getNewValue();
+        Integer  emp = (Integer) cellEditEvent.getNewValue();
         if(checkIfValid(emp))
         supplySelected.setWoodenMaterials(emp);
     }
     public void changeCompositesCellEvent(TableColumn.CellEditEvent cellEditEvent){
         SupplyEntity supplySelected = supply_tableView.getSelectionModel().getSelectedItem();
-        Integer  emp = (int) cellEditEvent.getNewValue();
+        Integer  emp = (Integer) cellEditEvent.getNewValue();
         if(checkIfValid(emp))
         supplySelected.setComposites(emp);
     }
     public void changeMarbleCellEvent(TableColumn.CellEditEvent cellEditEvent){
         SupplyEntity supplySelected = supply_tableView.getSelectionModel().getSelectedItem();
-        Integer  emp = (int) cellEditEvent.getNewValue();
+        Integer  emp = (Integer) cellEditEvent.getNewValue();
         if(checkIfValid(emp))
         supplySelected.setMarble(emp);
     }
     public void changeStoneCellEvent(TableColumn.CellEditEvent cellEditEvent){
         SupplyEntity supplySelected = supply_tableView.getSelectionModel().getSelectedItem();
-        Integer  emp = (int) cellEditEvent.getNewValue();
+        Integer  emp = (Integer) cellEditEvent.getNewValue();
         if(checkIfValid(emp))
         supplySelected.setStoneMaterials(emp);
     }
